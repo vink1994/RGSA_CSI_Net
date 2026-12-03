@@ -2,8 +2,8 @@
 
 **Reliability-Guided Sparse-Attention Network for CSI feedback in FDD massive MIMO over imperfect feedback links.**
 
-PyTorch implementation of the methods in the manuscript *"RGSA-CSI-Net: Reliability-Aware Deep Learning
-CSI Feedback with Adaptive Feature Gating and Sparse-Attention Reconstruction for FDD Massive MIMO"*
+PyTorch implementation of the methods in the manuscript *"RGSA-CSI-Net: Reliability-Guided Sparse-Attention
+Reconstruction of Quantised CSI Feedback over Imperfect Links in FDD Massive MIMO Systems"*
 (P. Jayashankar, C. Rangaswamy, B. N. Shobha).
 
 The UE compresses the angular-delay CSI with a lightweight CNN encoder and a 4-bit quantiser. The bits
@@ -30,9 +30,9 @@ coarse decoding and reliability back-projection, RGFA, RPE, TCSA and U-Net recon
 | `evaluate.py` | paired test-set evaluation over link-SNR, erasure, burst and miscalibration conditions | Sec. 6 |
 | `analyze.py` | localisation (AUROC, Spearman), participation ratio, attention sparsity | Sec. 6.7 |
 | `aggregate.py` | mean ± std over the five seeds | Sec. 5.5 |
-| `experiments.py` | one command per table / figure (Tables 1–12, Figs. 2–3) | Sec. 6 |
+| `experiments.py` | one command per table / figure (Tables 1–12, supplementary plots) | Sec. 6 |
 | `complexity.py` | prints Table 1 and the per-ratio complexity | Sec. 4.10, 6.6 |
-| `plot_results.py` | draws Figs. 2 and 3 (seed mean ± std) | Sec. 6 |
+| `plot_results.py` | supplementary robustness and SE-loss plots (seed mean ± std) | Sec. 6 |
 | `tests/` | unit tests (link model, CRC, reliability measures, shapes, counts vs. Table 1) | |
 
 ## Installation
@@ -100,21 +100,21 @@ python experiments.py --table 4 --dry_run          # print the commands
 python experiments.py --table all                  # everything, seeds 0-4 (long)
 python aggregate.py                                # mean ± std per run and condition -> results/summary.csv
 python aggregate.py --summaries --filter P3_s2     # Stage II convergence epochs and hours (Table 9)
-python plot_results.py                             # Figs. 2 and 3 -> figures/
+python plot_results.py                             # supplementary plots -> figures/
 ```
 
 | Table / figure | `--table` | What runs |
 |---|---|---|
 | 1 | `1` | `complexity.py` (no training) |
 | 2, 3 | `2` | P1, η ∈ {1/4 … 1/64}, indoor + outdoor; NMSE, ρ, ρw² |
-| 4, Fig. 2 | `4` | w/o RGFA, concatenation, FiLM, proposed; Stage I (P2) → Stage II (P3) |
+| 4 | `4` | w/o RGFA, concatenation, FiLM, WaveCSI-Net (matched payload), proposed; Stage I (P2) → Stage II (P3) |
 | 5 | `5` | `--no_tcsa`, `--sparsify softmax`, `--affinity dot`, `--rel_input none`, `--rel_map uni`, `--no_rpe`, `--no_skip` |
 | 6 | `6` | `--affinity {dot,cos,energy,thr_cos}`, `--sparsify softmax` |
 | 7 | `7` | `--rel_map {uni,lrn,sq,abs}`, `--rel_input none` |
 | 8 | `8` | `--kappa`, `--lambda1`, `--lambda2` |
 | 9 | `9` | κ ∈ {0.5, 1, 2}; Stage I only, `--stage2_mode {transfer,reinit,joint,scratch}` |
 | Sec. 6.4(5) | `9b` | single-run `--blocks`, `--heads` |
-| 10, Fig. 3 | `10` | MRT spectral efficiency at 10 dB feedback-link SNR |
+| 10 | `10` | MRT spectral efficiency at 10 dB feedback-link SNR |
 | 11 | `11` | `--rel_measure {heuristic,calibrated,chance}` with ECE (15 bins) |
 | 12, Sec. 6.7 | `12` | SNR 0 / −3 dB, π_e = 0.30, bursts, LLR × 0.5 / × 2; `analyze.py`; cross-environment transfer (`--target_scenario`) |
 
@@ -150,5 +150,8 @@ concatenation 4.86M / 275.38K, FiLM 4.72M / 283.06K, no reliability input 4.12M 
   with a parameter-free block upsampling and stacks it with X̂⁽⁰⁾. FiLM maps j through an MLP to per-channel
   scales and shifts of every stage. An extra 3×3 fusion convolution brings their cost close to the proposed decoder.
 * **No reliability input** (`--rel_input none`, also `--no_rgfa`).
-* **WaveCSI-Net** (`--model wavecsi`): an optional re-implementation (see [`docs/baseline.md`](docs/baseline.md)).
-  The revised manuscript compares with WaveCSI-Net only through its published P1 values.
+* **WaveCSI-Net** (`--model wavecsi`): re-implementation of an existing CSI-feedback method, run under the same
+  protocol as RGSA-CSI-Net (see [`docs/baseline.md`](docs/baseline.md)). Under P2/P3 it uses the same 4-bit
+  quantiser, payload BM, bit mapping, CRC-11 segments, channel uses, link draws and two-stage schedule; its
+  decoder receives the zero-filled hard-decision codeword without reliability input. It is part of the
+  Table 4 run (`python experiments.py --table 4`). Under P1, Table 2 also lists the values published in its paper.

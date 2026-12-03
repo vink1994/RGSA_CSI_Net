@@ -33,14 +33,14 @@ MISMATCH = ["--snr_db", "0", "-3", "--erasure", "0.30", "--burst", "0.20",
 DESCRIPTION = {
     "1": "Table 1: per-module complexity (no training; runs complexity.py)",
     "2": "Tables 2-3: P1 NMSE, rho and rho_w^2, all ratios, both scenarios",
-    "4": "Table 4 + Fig. 2: robustness at eta=1/16 indoor: w/o RGFA, concat, FiLM, proposed",
+    "4": "Table 4: robustness at eta=1/16 indoor: w/o RGFA, concat, FiLM, WaveCSI-Net (matched payload), proposed",
     "5": "Table 5: component-removal ablation (P1 at 1/4, 1/16, 1/64; P3 at 6 dB)",
     "6": "Table 6: attention-affinity ablation",
     "7": "Table 7: reliability-mapping ablation",
     "8": "Table 8: loss-function ablation",
     "9": "Table 9: kappa sensitivity and training strategy (incl. Stage II convergence)",
     "9b": "Section 6.4(5): single-run sensitivity to TCSA blocks L and heads k_h",
-    "10": "Table 10 + Fig. 3: MRT spectral efficiency (P3, 10 dB feedback link)",
+    "10": "Table 10: MRT spectral efficiency (P3, 10 dB feedback link)",
     "11": "Table 11: reliability measures Eq. (5) / (5a) / (5b) with ECE",
     "12": "Table 12 + Section 6.7: mismatched links, localisation analysis, cross-environment transfer",
 }
@@ -82,7 +82,8 @@ def table_jobs(t):
             for cr in CRS:
                 jobs += p1([], sc, cr)
     elif t == "4":
-        for v in (["--rel_input", "none"], ["--rel_input", "concat"], ["--rel_input", "film"], []):
+        for v in (["--rel_input", "none"], ["--rel_input", "concat"], ["--rel_input", "film"],
+                  ["--model", "wavecsi"], []):
             jobs += chain(v, s2_evals=[P3_GRID, FIG2])
     elif t == "5":
         for v in ([], ["--no_tcsa"], ["--sparsify", "softmax"], ["--affinity", "dot"], ["--rel_input", "none"],

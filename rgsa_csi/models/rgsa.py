@@ -35,7 +35,7 @@ class ReliabilityBackProjection(nn.Module):
     'lrn' : sigma(R(A_r j + a_r))               (trainable layer of the same size as A_d)
     """
 
-    def __init__(self, fc: nn.Linear, shape, mode: str = "abs", eps: float = 1e-8):
+    def __init__(self, fc: nn.Linear, shape, mode: str = "abs", eps: float = 1e-6):
         super().__init__()
         assert mode in REL_MAPS, mode
         self.mode, self.shape, self.eps = mode, shape, eps

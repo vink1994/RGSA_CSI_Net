@@ -1,4 +1,5 @@
-"""Draw Fig. 2 (NMSE vs feedback-link impairment) and Fig. 3 (SE loss vs downlink SNR)
+"""Supplementary plots (not figures of the manuscript): NMSE vs feedback-link impairment
+and SE loss vs downlink SNR,
 from the evaluation JSON files written by experiments.py (tables 4 and 10). Curves are
 means over the available seeds, with +/- one standard deviation shaded.
 
@@ -21,6 +22,7 @@ MODELS = [
     ("indoor_cr16_rgsa_no_rgfa_P3_s2", "No reliability input (w/o RGFA)", "s--"),
     ("indoor_cr16_rgsa_rel-concat_P3_s2", "Reliability by concatenation", "v:"),
     ("indoor_cr16_rgsa_rel-film_P3_s2", "Reliability by FiLM", "^-."),
+    ("indoor_cr16_wavecsi_P3_s2", "WaveCSI-Net (matched payload)", "d:"),
     ("indoor_cr16_rgsa_P3_s2", "RGSA-CSI-Net", "o-"),
 ]
 
@@ -63,7 +65,7 @@ def fig2(runs, out):
     if ax[0].get_legend_handles_labels()[0]:
         ax[0].legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(out, "Fig2_robustness.png"), dpi=300)
+    fig.savefig(os.path.join(out, "S1_robustness.png"), dpi=300)
 
 
 def fig3(runs, out):
@@ -80,7 +82,7 @@ def fig3(runs, out):
     if ax.get_legend_handles_labels()[0]:
         ax.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(out, "Fig3_SE_loss.png"), dpi=300)
+    fig.savefig(os.path.join(out, "S2_SE_loss.png"), dpi=300)
 
 
 def main():
