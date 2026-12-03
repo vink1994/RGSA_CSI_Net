@@ -3,38 +3,37 @@
 **Reliability-Guided Sparse-Attention Network for CSI feedback in FDD massive MIMO over imperfect feedback links.**
 
 PyTorch implementation of the methods in the manuscript *"RGSA-CSI-Net: Reliability-Aware Deep Learning
-CSI Feedback with Adaptive Feature Gating and Sparse-Attention Reconstruction for FDD Massive MIMO"*.
-The UE compresses the angular-delay CSI with a lightweight CNN encoder and a B-bit quantiser. The bits
-cross a noisy, erasure-prone feedback link. The BS decoder uses the link's soft reliability (LLRs and CRC
-erasure flags) to decide which features to trust.
+CSI Feedback with Adaptive Feature Gating and Sparse-Attention Reconstruction for FDD Massive MIMO"*
+(P. Jayashankar, C. Rangaswamy, B. N. Shobha).
 
-```
-UE:  H ─2D-DFT─► H_a ─► CNN encoder ─► s ─► B-bit quantiser ─► bits
-link:                        BPSK / AWGN bit errors + segment erasures ─► ŝ, LLRs, erasure flags
-BS:  ŝ, j ─► (A) FC decoding + reliability back-projection J
-          ─► (B) RGFA: reliability-guided feature admission
-          ─► (C) RPE: reliability prior + dynamic calibration
-          ─► (D) TCSA: thresholded channel-wise sparse attention (×L)
-          ─► (E) U-Net reconstruction with admitted skip features ─► Ĥ_a
-```
+The UE compresses the angular-delay CSI with a lightweight CNN encoder and a 4-bit quantiser. The bits
+cross a noisy, erasure-prone feedback link. The BS decoder uses the receiver's soft reliability
+(LLRs and erasure flags) to decide which features to trust.
+
+![RGSA-CSI-Net methodology](docs/figures/Fig1_RGSA-CSI-Net_methodology.png)
+
+*Fig. 1. Proposed RGSA-CSI-Net methodology: UE encoder, imperfect feedback link, and the BS decoder with
+coarse decoding and reliability back-projection, RGFA, RPE, TCSA and U-Net reconstruction.*
 
 ## Repository layout
 
 | Path | Contents | Manuscript |
 |---|---|---|
-| `rgsa_csi/link.py` | quantiser + STE, bit mapping, BPSK/AWGN link, LLRs, segment erasures, reliability `j` | Sec. III-C, Eqs. (3)–(5) |
-| `rgsa_csi/models/rgsa.py` | UE encoder, reliability back-projection, RGFA, RPE, U-Net decoder | Sec. IV-B–IV-E, IV-G, Eqs. (7)–(16), (25)–(27) |
-| `rgsa_csi/models/layers.py` | dynamic calibration, TCSA attention, gated FFN | Sec. IV-E–IV-F, Eqs. (15)–(24) |
-| `rgsa_csi/models/wavecsi.py` | WaveCSI-Net baseline re-implementation | Sec. V-C |
-| `rgsa_csi/losses.py` | reliability-weighted NMSE + correlation + spectral loss | Sec. IV-H, Eqs. (28)–(31) |
-| `rgsa_csi/metrics.py` | NMSE, correlation ρ, MRT spectral efficiency | Sec. V-D, Eqs. (29), (32), (33) |
-| `rgsa_csi/complexity.py` | parameter and MAC counter | Sec. IV-J |
-| `train.py` | two-stage training (Stage I ideal link, Stage II impaired link) | Algorithm 1 |
-| `evaluate.py` | test-set evaluation over link-SNR / erasure grids | Sec. VI |
-| `experiments.py` | one command per table/figure (III–XI, Figs. 2–3) | Sec. VI |
-| `complexity.py` | prints Tables II and XII | Sec. IV-J, VI-F |
-| `plot_results.py` | draws Figs. 2 and 3 from evaluation outputs | Sec. VI |
-| `tests/` | unit tests (link model, shapes, MAC/param counts vs. Table II) | |
+| `rgsa_csi/transforms.py` | normalisation with the global scale α, angular-delay ↔ subcarrier transforms | Sec. 3.2, Eqs. (2)–(2b) |
+| `rgsa_csi/link.py` | quantiser + STE, bit mapping, 16-entry segments with CRC-11, BPSK/AWGN, LLRs, scheduling / burst / CRC erasures, reliability measures, LLR miscalibration | Sec. 3.3, 5.2, Eqs. (3)–(5b) |
+| `rgsa_csi/models/rgsa.py` | UE encoder, reliability back-projection, RGFA, RPE, U-Net decoder; concatenation and FiLM reliability baselines | Sec. 4.2–4.5, 4.7, 5.3, Eqs. (7)–(16), (25)–(27) |
+| `rgsa_csi/models/layers.py` | dynamic calibration, TCSA attention, gated FFN | Sec. 4.5–4.6, Eqs. (15)–(24) |
+| `rgsa_csi/losses.py` | reliability-weighted NMSE + correlation + spectral loss | Sec. 4.8, Eqs. (28)–(31) |
+| `rgsa_csi/metrics.py` | NMSE, ρ, ρw², MRT spectral efficiency, expected calibration error | Sec. 5.4, 6.7, Eqs. (29), (32), (32a) |
+| `rgsa_csi/complexity.py` | parameter and MAC counter | Sec. 4.10, Table 1 |
+| `train.py` | two-stage training (Stage I ideal link, Stage II impaired link) | Sec. 4.9 |
+| `evaluate.py` | paired test-set evaluation over link-SNR, erasure, burst and miscalibration conditions | Sec. 6 |
+| `analyze.py` | localisation (AUROC, Spearman), participation ratio, attention sparsity | Sec. 6.7 |
+| `aggregate.py` | mean ± std over the five seeds | Sec. 5.5 |
+| `experiments.py` | one command per table / figure (Tables 1–12, Figs. 2–3) | Sec. 6 |
+| `complexity.py` | prints Table 1 and the per-ratio complexity | Sec. 4.10, 6.6 |
+| `plot_results.py` | draws Figs. 2 and 3 (seed mean ± std) | Sec. 6 |
+| `tests/` | unit tests (link model, CRC, reliability measures, shapes, counts vs. Table 1) | |
 
 ## Installation
 
@@ -43,92 +42,113 @@ git clone https://github.com/vink1994/RGSA_CSI_Net.git
 cd RGSA_CSI_Net
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt                           # install the CUDA build of torch for GPU training
-pytest -q                                                 # 49 tests
+pytest -q                                                 # 61 tests
 ```
 
 ## Data
 
-The experiments use the public COST 2100 datasets released with CsiNet (indoor 5.3 GHz, outdoor 300 MHz,
-N_t = 32, N_a = 32 retained delay rows; 100k / 30k / 20k train / val / test samples). Place the files in
-`data/` (see [`data/README.md`](data/README.md)):
-
-```
-data/DATA_Htrainin.mat   DATA_Hvalin.mat   DATA_Htestin.mat   DATA_HtestFin_all.mat
-data/DATA_Htrainout.mat  DATA_Hvalout.mat  DATA_Htestout.mat  DATA_HtestFout_all.mat
-```
+The experiments use the COST 2100 datasets released with CsiNet (indoor 5.3 GHz and outdoor 300 MHz;
+N_t = 32, N_c = 1024, first N_a = 32 delay rows; 100k / 30k / 20k train / validation / test samples).
+Place the files in `data/` (see [`data/README.md`](data/README.md)). The public files are already the
+normalised tensor X of Eq. (2a); complex angular-delay files are also accepted and are normalised with α
+taken from the training split.
 
 ## Quick start
 
 ```bash
-# Stage I: end-to-end training over an ideal link with 4-bit quantisation (protocol P2)
-python train.py --stage 1 --protocol P2 --scenario indoor --cr 16
+# Stage I: end-to-end over an ideal link with 4-bit quantisation (protocol P2)
+python train.py --stage 1 --protocol P2 --scenario indoor --cr 16 --seed 0
 
-# Stage II: freeze encoder + FC layer, adapt the decoder to link impairments (protocol P3)
-python train.py --stage 2 --init runs/indoor_cr16_rgsa_P2_s1/best.pth
+# Stage II: freeze the encoder and the FC decoding layer, adapt the decoder to link impairments (P3)
+python train.py --stage 2 --init runs/indoor_cr16_rgsa_P2_s1_seed0/best.pth
 
-# Evaluate the Table V grid
-python evaluate.py --ckpt runs/indoor_cr16_rgsa_P3_s2/best.pth \
+# Table 4 grid on the Stage II model
+python evaluate.py --ckpt runs/indoor_cr16_rgsa_P3_s2_seed0/best.pth \
     --snr_db 15 10 6 3 --erasure 0.05 0.10 0.20
 
-# Complexity (Tables II and XII)
-python complexity.py --breakdown
+# complexity (Table 1)
+python complexity.py --breakdown --baselines
 ```
 
-### Evaluation protocols
+### Evaluation protocols (Sec. 5.2)
 
 | Protocol | Codeword at the BS | Reliability | Used for |
 |---|---|---|---|
-| P1 | unquantised `s`, error-free | `j = 1` | comparison with published baselines (Tables III, IV) |
-| P2 | B-bit quantised (STE in training), error-free | `j = 1` | Stage I; "Ideal" column of Table V |
-| P3 | quantised, BPSK/AWGN bit errors, 16-entry segment erasures | Eq. (5) | Stage II; robustness tables |
+| P1 | unquantised `s`, error-free | `j = 1` | comparison with published values (Tables 2, 3) |
+| P2 | 4-bit quantised (STE in training), error-free | `j = 1` | Stage I; "Ideal" column of Table 4 |
+| P3 | quantised, BPSK/AWGN bit errors, segment erasures | Eq. (5) (or 5a / 5b) | Stage II; robustness tables |
 
-Stage II draws a link SNR γ ~ U[0, 20] dB and an erasure probability π_e ~ U[0, 0.25] per sample.
+**Link protocol.** Natural-binary mapping (MSB first); 16-entry segments (64 payload bits) with an 11-bit CRC,
+g(D) = D¹¹ + D¹⁰ + D⁹ + D⁵ + 1; uncoded BPSK without retransmission (2400 / 1200 / 600 / 300 / 150 channel uses
+for η = 1/4 … 1/64). Scheduling erasures drop segments independently with probability π_e, or in
+Gilbert–Elliott bursts (`--burst`). CRC-triggered erasure is implemented (`--crc_erase`) but, as in the
+manuscript, is not used for the reported results. Stage II draws γ ~ U[0, 20] dB and π_e ~ U[0, 0.25] per sample.
+
+**Reliability measures** (`--rel_measure`): `heuristic` Eq. (5), the default for all results;
+`calibrated` Eq. (5a); `chance` Eq. (5b).
+
+**Seeds and pairing (Sec. 5.5).** Every variant is trained with five seeds (`--seed`), which set the
+initialisation, data order, Stage II subset and training link draws. The test link noise and erasure draws
+come from a fixed seed (`evaluate.py --link_seed`, default 2026). They are drawn once per test sample and
+reused for every model and condition, so all comparisons are paired.
 
 ## Reproducing the manuscript
 
 ```bash
-python experiments.py --list                 # what each table needs
-python experiments.py --table 3 --dry_run    # print the commands
-python experiments.py --table all            # everything (long: many 600-epoch runs)
-python plot_results.py                       # Figs. 2 and 3 -> figures/
+python experiments.py --list                       # what each table needs
+python experiments.py --table 4 --dry_run          # print the commands
+python experiments.py --table all                  # everything, seeds 0-4 (long)
+python aggregate.py                                # mean ± std per run and condition -> results/summary.csv
+python aggregate.py --summaries --filter P3_s2     # Stage II convergence epochs and hours (Table 9)
+python plot_results.py                             # Figs. 2 and 3 -> figures/
 ```
 
-Every evaluation is appended to `results/all_results.csv`. Completed runs are skipped, so the runner can be
-stopped and resumed. `--quick` (3 epochs) with `--synthetic 2000` checks the whole pipeline in minutes
-without the dataset. The synthetic data is only for pipeline checks and must not be used for reported numbers.
-
-| Table / figure | `--table` | Runs |
+| Table / figure | `--table` | What runs |
 |---|---|---|
-| III, IV, XII | `3` | RGSA-CSI-Net and WaveCSI-Net, P1, η ∈ {1/4 … 1/64}, indoor + outdoor |
-| V, Fig. 2 | `5` | full model, w/o RGFA, WaveCSI-Net; Stage I (P2) → Stage II (P3) |
-| VI | `6` | component removal: `--no_tcsa`, `--sparsify softmax`, `--affinity dot`, `--no_rgfa`, `--rel_map uni`, `--no_rpe`, `--no_skip` |
-| VII | `7` | `--affinity {dot,cos,energy,thr_cos}`, `--sparsify softmax` |
-| VIII | `8` | `--rel_map {uni,lrn,sq,abs}`, `--no_rgfa` |
-| IX | `9` | `--kappa`, `--lambda1`, `--lambda2` |
-| X | `10` | `--blocks`, `--heads`, `--kappa`, `--stage2_mode {transfer,reinit,joint}`, Stage I only |
-| XI, Fig. 3 | `11` | MRT spectral efficiency at 10 dB feedback-link SNR |
+| 1 | `1` | `complexity.py` (no training) |
+| 2, 3 | `2` | P1, η ∈ {1/4 … 1/64}, indoor + outdoor; NMSE, ρ, ρw² |
+| 4, Fig. 2 | `4` | w/o RGFA, concatenation, FiLM, proposed; Stage I (P2) → Stage II (P3) |
+| 5 | `5` | `--no_tcsa`, `--sparsify softmax`, `--affinity dot`, `--rel_input none`, `--rel_map uni`, `--no_rpe`, `--no_skip` |
+| 6 | `6` | `--affinity {dot,cos,energy,thr_cos}`, `--sparsify softmax` |
+| 7 | `7` | `--rel_map {uni,lrn,sq,abs}`, `--rel_input none` |
+| 8 | `8` | `--kappa`, `--lambda1`, `--lambda2` |
+| 9 | `9` | κ ∈ {0.5, 1, 2}; Stage I only, `--stage2_mode {transfer,reinit,joint,scratch}` |
+| Sec. 6.4(5) | `9b` | single-run `--blocks`, `--heads` |
+| 10, Fig. 3 | `10` | MRT spectral efficiency at 10 dB feedback-link SNR |
+| 11 | `11` | `--rel_measure {heuristic,calibrated,chance}` with ECE (15 bins) |
+| 12, Sec. 6.7 | `12` | SNR 0 / −3 dB, π_e = 0.30, bursts, LLR × 0.5 / × 2; `analyze.py`; cross-environment transfer (`--target_scenario`) |
 
-## Default hyper-parameters (Sec. V-E)
+`--quick` (3 epochs) with `--synthetic 300` runs any table end to end in minutes without the dataset. It only
+checks the pipeline. The synthetic channels must never be used for reported numbers.
 
-Adam, weight decay 1e-4. Stage I: 600 epochs, batch 128, lr 1e-3 halved every 150 epochs.
-Stage II: 150 epochs on 20 % of the training set, lr 1e-4. Dropout 0.3 in the decoder.
-Loss weights κ = 1, λ₁ = 0.1, λ₂ = 0.05. B = 4 bits, L = 2 TCSA blocks, k_h = 2 heads, z = 16, z′ = 32.
+## Default hyper-parameters (Sec. 5.5)
+
+Adam, weight decay 10⁻⁴. Stage I: 600 epochs, batch 128, lr 10⁻³ halved every 150 epochs. Stage II: 150 epochs
+on 20 % of the training set, lr 10⁻⁴, encoder and FC decoding layer frozen. Dropout 0.3 in the decoder.
+κ = 1, λ₁ = 0.1, λ₂ = 0.05. B = 4 bits, L = 2 TCSA blocks, k_h = 2 heads, z = 16, z′ = 32,
+ω = softplus(ϖ) + 10⁻⁴ with ϖ initialised to 0.
 
 ## Complexity check
 
-`complexity.py` reproduces the analytical counts of the manuscript exactly:
+`python complexity.py` reproduces the analytical counts of Sec. 4.10 and Table 1 (MACs per sample):
 
 | η | Encoder MACs | Decoder MACs | Total MACs | Params |
 |---|---|---|---|---|
-| 1/4 | 1.80M | 6.47M | 8.27M | 2.12M |
-| 1/8 | 1.28M | 5.42M | 6.70M | 1.07M |
-| 1/16 | 1.02M | 4.89M | 5.91M | 0.54M |
-| 1/32 | 0.88M | 4.63M | 5.52M | 0.28M |
-| 1/64 | 0.82M | 4.50M | 5.32M | 0.15M |
+| 1/4 | 1.80M | 6.62M | 8.42M | 2.12M |
+| 1/8 | 1.28M | 5.57M | 6.84M* | 1.07M |
+| 1/16 | 1.02M | 5.04M | 6.06M | 0.54M |
+| 1/32 | 0.88M | 4.78M | 5.67M | 0.28M |
+| 1/64 | 0.82M | 4.65M | 5.47M | 0.15M |
 
-## Notes on the WaveCSI-Net baseline
+\* 6.845M exactly. At η = 1/16 the decoder variants of Table 4 cost: proposed 5.04M MACs / 281.01K params,
+concatenation 4.86M / 275.38K, FiLM 4.72M / 283.06K, no reliability input 4.12M / 274.65K.
 
-The baseline is re-implemented from its published description. Choices that the paper does not specify are
-listed in [`docs/baseline.md`](docs/baseline.md). Under P2/P3 it gets identical treatment: the same quantiser,
-STE, bit mapping, link model and two-stage schedule with a frozen encoder in Stage II. Its decoder receives
-the zero-filled hard-decision codeword and no reliability input.
+## Baselines
+
+* **Reliability by concatenation / FiLM** (`--rel_input concat|film`). These share the encoder, payload and
+  schedule of RGSA-CSI-Net and receive j without back-projection, RGFA or RPE. Concatenation places j on the grid
+  with a parameter-free block upsampling and stacks it with X̂⁽⁰⁾. FiLM maps j through an MLP to per-channel
+  scales and shifts of every stage. An extra 3×3 fusion convolution brings their cost close to the proposed decoder.
+* **No reliability input** (`--rel_input none`, also `--no_rgfa`).
+* **WaveCSI-Net** (`--model wavecsi`): an optional re-implementation (see [`docs/baseline.md`](docs/baseline.md)).
+  The revised manuscript compares with WaveCSI-Net only through its published P1 values.

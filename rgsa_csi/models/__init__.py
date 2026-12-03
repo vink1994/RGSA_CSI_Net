@@ -1,10 +1,9 @@
 """Model factory: encoder + feedback link + decoder as one end-to-end system."""
 from __future__ import annotations
 
-import torch
 import torch.nn as nn
 
-from ..link import LinkCondition, feedback
+from ..link import LinkCondition, LinkNoise, feedback
 from .rgsa import LightweightEncoder, RGSADecoder
 from .wavecsi import WaveCSIDecoder, WaveCSIEncoder
 
@@ -19,9 +18,10 @@ class CSIFeedbackSystem(nn.Module):
         super().__init__()
         self.encoder, self.decoder, self.bits = encoder, decoder, bits
 
-    def forward(self, x, protocol="P1", cond: LinkCondition | None = None, generator=None):
+    def forward(self, x, protocol="P1", cond: LinkCondition | None = None, generator=None,
+                noise: LinkNoise | None = None):
         s = self.encoder(x)
-        s_hat, j = feedback(s, protocol, self.bits, cond, generator)
+        s_hat, j = feedback(s, protocol, self.bits, cond, generator, noise)
         h_a, rel = self.decoder(s_hat, j)
         return h_a, rel
 
@@ -32,10 +32,13 @@ def build_model(cfg: dict) -> CSIFeedbackSystem:
     m = codeword_length(cfg["cr"], n_t, n_a)
     if cfg["model"] == "rgsa":
         enc = LightweightEncoder(m, n_t, n_a)
+        rel_input = cfg.get("rel_input", "rgsa")
+        if cfg.get("no_rgfa", False):
+            rel_input = "none"
         dec = RGSADecoder(
             m, n_t, n_a,
+            rel_input=rel_input,
             rel_map=cfg.get("rel_map", "abs"),
-            use_rgfa=not cfg.get("no_rgfa", False),
             use_rpe=not cfg.get("no_rpe", False),
             use_tcsa=not cfg.get("no_tcsa", False),
             use_skip=not cfg.get("no_skip", False),

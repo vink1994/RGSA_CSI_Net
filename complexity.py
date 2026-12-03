@@ -1,7 +1,8 @@
-"""Print parameter and MAC counts (manuscript Tables II and XII).
+"""Print parameter and MAC counts (manuscript Table 1 and Sections 4.10 / 6.6).
 
-    python complexity.py               # all compression ratios, RGSA-CSI-Net and WaveCSI-Net
-    python complexity.py --breakdown   # per-module breakdown at eta = 1/16 (Table II)
+    python complexity.py               # all compression ratios
+    python complexity.py --breakdown   # per-module breakdown at eta = 1/16 (Table 1)
+    python complexity.py --baselines   # decoders without / with concatenated / FiLM reliability input
 """
 from __future__ import annotations
 
@@ -24,16 +25,25 @@ MODULES = [
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--breakdown", action="store_true")
+    p.add_argument("--baselines", action="store_true")
+    p.add_argument("--wavecsi", action="store_true", help="also list the WaveCSI-Net re-implementation")
     p.add_argument("--cr", type=int, nargs="*", default=[4, 8, 16, 32, 64])
     a = p.parse_args()
 
     print("| Model | 1/eta | Encoder MACs | Decoder MACs | Total MACs | Params |")
     print("|---|---|---|---|---|---|")
-    for model in ["rgsa", "wavecsi"]:
+    for model in ["rgsa"] + (["wavecsi"] if a.wavecsi else []):
         for cr in a.cr:
             c = system_complexity(build_model({"model": model, "cr": cr}))
             print(f"| {model} | {cr} | {c['encoder_macs']/1e6:.2f}M | {c['decoder_macs']/1e6:.2f}M | "
                   f"{c['total_macs']/1e6:.2f}M | {c['total_params']/1e6:.3f}M |")
+
+    if a.baselines:
+        print("\n| Decoder (eta = 1/16) | Decoder MACs | Decoder params |\n|---|---|---|")
+        for ri, label in (("rgsa", "RGSA-CSI-Net (proposed)"), ("none", "No reliability input (w/o RGFA)"),
+                          ("concat", "Reliability by concatenation"), ("film", "Reliability by FiLM")):
+            c = system_complexity(build_model({"model": "rgsa", "cr": 16, "rel_input": ri}))
+            print(f"| {label} | {c['decoder_macs']/1e6:.2f}M | {c['decoder_params']/1e3:.2f}K |")
 
     if a.breakdown:
         s = build_model({"model": "rgsa", "cr": 16})

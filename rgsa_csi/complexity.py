@@ -1,4 +1,4 @@
-"""Parameter and MAC counting (manuscript Section IV-J).
+"""Parameter and MAC counting (manuscript Section 4.10).
 
 MACs are counted for convolutions, transposed convolutions, fully connected layers
 and attention matrix products; normalisation, activations, pooling and other

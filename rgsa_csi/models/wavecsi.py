@@ -1,7 +1,7 @@
 """Re-implementation of the WaveCSI-Net baseline (base paper for comparison).
 
 Built from the published description (encoder: 1x1 conv to 4 channels + coordinate
-attention + FC; decoder: Algorithm 1 with Haar DWT, asymmetric LF/HF branches,
+attention + FC; decoder: Algorithm 1 of the WaveCSI-Net paper with Haar DWT, asymmetric LF/HF branches,
 Coordinate-Cross Dilated (CCD) modules, bidirectional injection and an inverse
 Haar transform with a residual connection).
 

@@ -20,5 +20,7 @@ Choices not stated in the paper:
 | Branch width / number of HF CCD modules | c = 8, N = 2 | Total 3.24M MACs at η = 1/16, close to the 3.39M reported |
 | Coordinate-attention reduction | max(8, c/8) hidden channels | Standard coordinate-attention setting |
 
-Published P1 values are taken from the paper itself (manuscript Table III). The re-implementation is used
-under P2/P3 and for the correlation and spectral-efficiency tables.
+The revised manuscript compares with WaveCSI-Net only through the values published in its paper (Table 2,
+protocol P1). The re-implementation is kept as an optional extra (`--model wavecsi`) and is not part of
+`experiments.py`. Under P2/P3, robustness is assessed against decoders that share the RGSA-CSI-Net encoder
+(`--rel_input none|concat|film`).

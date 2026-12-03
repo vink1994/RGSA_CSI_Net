@@ -1,4 +1,4 @@
-"""Building blocks of the RGSA-CSI-Net decoder (manuscript Sections IV-E and IV-F)."""
+"""Building blocks of the RGSA-CSI-Net decoder (manuscript Sections 4.5 and 4.6)."""
 from __future__ import annotations
 
 import torch
@@ -64,16 +64,22 @@ class ThresholdedChannelSparseAttention(nn.Module):
         self.heads, self.affinity, self.sparsify = heads, affinity, sparsify
         self.qkv = nn.Conv2d(z, 3 * z, 1, bias=False)
         self.qkv_dw = nn.Conv2d(3 * z, 3 * z, 3, padding=1, groups=3 * z, bias=False)
-        self.omega = nn.Parameter(torch.ones(heads, 1, 1))  # learnable scale
+        self.omega_raw = nn.Parameter(torch.zeros(heads, 1, 1))  # varpi; omega = softplus(varpi) + 1e-4
         self.proj = nn.Conv2d(z, z, 1, bias=False)  # T^L
         self.macs_extra = 0  # attention matrix products, filled at forward for the MAC counter
+        self.last_zero_frac = None  # fraction of exactly-zero attention weights (Section 6.7)
+
+    @property
+    def omega(self):
+        return F.softplus(self.omega_raw) + 1e-4
 
     def _affinity(self, n, g):
         eps = 1e-6
-        if self.affinity == "thr_cos":
-            return 2.0 * F.normalize(n, dim=-1) @ F.normalize(g, dim=-1).transpose(-2, -1) - 1.0
-        if self.affinity == "cos":
-            return F.normalize(n, dim=-1) @ F.normalize(g, dim=-1).transpose(-2, -1)
+        if self.affinity in ("thr_cos", "cos"):
+            nn_ = n / n.norm(dim=-1, keepdim=True).clamp_min(eps)  # n / max(||n||, eps)
+            gg = g / g.norm(dim=-1, keepdim=True).clamp_min(eps)
+            cos = nn_ @ gg.transpose(-2, -1)
+            return 2.0 * cos - 1.0 if self.affinity == "thr_cos" else cos
         if self.affinity == "dot":
             return n @ g.transpose(-2, -1)
         if self.affinity == "energy":
@@ -93,9 +99,10 @@ class ThresholdedChannelSparseAttention(nn.Module):
         kk = kk.reshape(b, self.heads, zk, k)
         v = v.reshape(b, self.heads, zk, k)
         p = self._affinity(q, kk)  # (b, heads, zk, zk), Eq. (19)
-        omega = self.omega.abs().clamp_min(1e-2)
+        omega = self.omega
         if self.sparsify == "relu":
             t = F.relu(p) / omega  # Eq. (22)
+            self.last_zero_frac = (t == 0).float().mean().item()
         elif self.sparsify == "softmax":
             t = torch.softmax(p / omega, dim=-1)
         else:
@@ -123,18 +130,21 @@ class GatedFFN(nn.Module):
 class TCSABlock(nn.Module):
     """Pre-normalised residual block of Eq. (17) with reliability calibration."""
 
-    def __init__(self, z, z_prior, heads=2, affinity="thr_cos", sparsify="relu"):
+    def __init__(self, z, z_prior=None, heads=2, affinity="thr_cos", sparsify="relu"):
         super().__init__()
         self.ln1 = ChannelLayerNorm(z)
-        self.cal1 = ReliabilityCalibration(z, z_prior)
         self.attn = ThresholdedChannelSparseAttention(z, heads, affinity, sparsify)
         self.ln2 = ChannelLayerNorm(z)
-        self.cal2 = ReliabilityCalibration(z, z_prior)
         self.ffn = GatedFFN(z)
+        # dynamic reliability calibration, Eqs. (15)-(16); absent when the model has no prior
+        self.cal1 = ReliabilityCalibration(z, z_prior) if z_prior else None
+        self.cal2 = ReliabilityCalibration(z, z_prior) if z_prior else None
 
     def forward(self, c, w_hat=None):
-        c = c + self.attn(self.cal1(self.ln1(c), w_hat))
-        c = c + self.ffn(self.cal2(self.ln2(c), w_hat))
+        x = self.ln1(c)
+        c = c + self.attn(self.cal1(x, w_hat) if self.cal1 is not None else x)
+        x = self.ln2(c)
+        c = c + self.ffn(self.cal2(x, w_hat) if self.cal2 is not None else x)
         return c
 
 

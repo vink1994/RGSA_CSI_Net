@@ -1,4 +1,4 @@
-"""COST 2100 data loading (manuscript Section V-A).
+"""COST 2100 data loading (manuscript Section 5.1).
 
 Expected layout (the public files released with CsiNet):
 
@@ -20,6 +20,8 @@ import os
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Subset, TensorDataset
+
+from .transforms import normalise
 
 FILES = {
     "indoor": {"train": "DATA_Htrainin.mat", "val": "DATA_Hvalin.mat",
@@ -44,9 +46,18 @@ def _load_mat(path: str, key: str) -> np.ndarray:
         return np.asarray(arr).T
 
 
-def load_split(root: str, scenario: str, split: str, n_t: int = 32, n_a: int = 32) -> torch.Tensor:
-    x = _load_mat(os.path.join(root, FILES[scenario][split]), "HT").astype(np.float32)
-    return torch.from_numpy(x.reshape(len(x), 2, n_t, n_a))
+def load_split(root: str, scenario: str, split: str, n_t: int = 32, n_a: int = 32, alpha: float | None = None):
+    """Returns (X, alpha). Normalised files (real, in [0,1]) are used as X with alpha = 1.
+    Complex truncated angular-delay files (N, N_t, N_a) are normalised by Eq. (2a); alpha is
+    the largest |Re|/|Im| value of the split (pass the training-split alpha for val/test)."""
+    x = _load_mat(os.path.join(root, FILES[scenario][split]), "HT")
+    if np.iscomplexobj(x):
+        h = torch.from_numpy(x.astype(np.complex64).reshape(len(x), n_t, n_a))
+        if alpha is None:
+            alpha = float(max(h.real.abs().max(), h.imag.abs().max()))
+        return normalise(h, alpha).float().clamp(0.0, 1.0), alpha
+    x = x.astype(np.float32)
+    return torch.from_numpy(x.reshape(len(x), 2, n_t, n_a)), 1.0
 
 
 def load_test_freq(root: str, scenario: str, n_t: int = 32, n_sc: int = 125) -> torch.Tensor | None:
@@ -81,19 +92,22 @@ def synthetic_cost2100_like(n: int, n_t: int = 32, n_a: int = 32, clusters: int 
     return torch.stack([h.real + 0.5, h.imag + 0.5], 1).float()
 
 
-def make_loaders(args):
-    """Returns train/val/test DataLoaders and the optional HF_all test tensor."""
+def make_loaders(args, scenario: str | None = None):
+    """Returns train/val/test DataLoaders (test batches carry the sample index, and the
+    HF_all CSI when available) and the normalisation scale alpha of the training split."""
+    scenario = scenario or args.scenario
     if args.synthetic:
         n = args.synthetic
-        tr = synthetic_cost2100_like(n, seed=1)
-        va = synthetic_cost2100_like(max(n // 5, 64), seed=2)
-        te = synthetic_cost2100_like(max(n // 5, 64), seed=3)
-        hf = None
+        off = 0 if scenario == "indoor" else 10
+        tr = synthetic_cost2100_like(n, seed=1 + off)
+        va = synthetic_cost2100_like(max(n // 5, 64), seed=2 + off)
+        te = synthetic_cost2100_like(max(n // 5, 64), seed=3 + off)
+        hf, alpha = None, 1.0
     else:
-        tr = load_split(args.data_root, args.scenario, "train")
-        va = load_split(args.data_root, args.scenario, "val")
-        te = load_split(args.data_root, args.scenario, "test")
-        hf = load_test_freq(args.data_root, args.scenario)
+        tr, alpha = load_split(args.data_root, scenario, "train")
+        va, _ = load_split(args.data_root, scenario, "val", alpha=alpha)
+        te, _ = load_split(args.data_root, scenario, "test", alpha=alpha)
+        hf = load_test_freq(args.data_root, scenario)
 
     train_ds = TensorDataset(tr)
     frac = getattr(args, "subset_frac", 1.0)
@@ -103,10 +117,13 @@ def make_loaders(args):
         train_ds = Subset(train_ds, idx.tolist())
 
     kw = dict(num_workers=args.workers, pin_memory=torch.cuda.is_available())
-    test_ds = TensorDataset(te, hf) if hf is not None else TensorDataset(te)
+    index = torch.arange(len(te))
+    test_ds = TensorDataset(te, index, hf) if hf is not None else TensorDataset(te, index)
+    g = torch.Generator().manual_seed(args.seed)  # seed sets the data order
     return (
-        DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
+        DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, generator=g,
                    drop_last=len(train_ds) > args.batch_size, **kw),
         DataLoader(TensorDataset(va), batch_size=args.eval_batch_size, shuffle=False, **kw),
         DataLoader(test_ds, batch_size=args.eval_batch_size, shuffle=False, **kw),
+        alpha,
     )
