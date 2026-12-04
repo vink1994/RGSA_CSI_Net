@@ -4,7 +4,7 @@
 
 PyTorch implementation of the methods in the manuscript *"RGSA-CSI-Net: Reliability-Guided Sparse-Attention
 Reconstruction of Quantised CSI Feedback over Imperfect Links in FDD Massive MIMO Systems"*
-(P. Jayashankar, C. Rangaswamy, B. N. Shobha).
+.
 
 The UE compresses the angular-delay CSI with a lightweight CNN encoder and a 4-bit quantiser. The bits
 cross a noisy, erasure-prone feedback link. The BS decoder uses the receiver's soft reliability
