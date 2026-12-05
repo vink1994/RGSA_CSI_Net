@@ -1,7 +1,8 @@
 """Supplementary plots (not figures of the manuscript): NMSE vs feedback-link impairment
 and SE loss vs downlink SNR,
 from the evaluation JSON files written by experiments.py (tables 4 and 10). Curves are
-means over the available seeds, with +/- one standard deviation shaded.
+means over the available seeds (one seed, seed 0, for the reported runs), with +/- one standard
+deviation shaded when more than one seed is available.
 
     python plot_results.py --runs runs --out figures
 """

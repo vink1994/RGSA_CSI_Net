@@ -20,7 +20,7 @@ Choices not stated in the paper:
 | Branch width / number of HF CCD modules | c = 8, N = 2 | Total 3.24M MACs at η = 1/16, close to the 3.39M reported |
 | Coordinate-attention reduction | max(8, c/8) hidden channels | Standard coordinate-attention setting |
 
-## Matched-payload protocol (Table 4)
+## Matched-payload protocol (Table 13, Section 6.8)
 
 WaveCSI-Net is run under exactly the protocol of RGSA-CSI-Net, so that the comparison under quantised and
 impaired feedback uses the same payload and the same channel uses:
@@ -28,12 +28,13 @@ impaired feedback uses the same payload and the same channel uses:
 * the encoder output s (sigmoid, length M = 2048η) is quantised with the same 4-bit uniform quantiser and
   straight-through estimator, mapped to bits MSB first and sent in 16-entry segments with an 11-bit CRC each
   (BM = 512 payload bits and 600 channel uses at η = 1/16);
-* the link model, the training link draws of each seed and the paired test link draws are identical;
+* the link model, the training link draws and the paired test link draws are identical;
 * Stage I trains the full network under P2; Stage II freezes the encoder and the first (FC) decoding layer and
-  adapts the rest of the decoder under P3 with the same schedule (150 epochs, 20 % subset, lr 10⁻⁴);
+  adapts the rest of the decoder under P3, with the same shortened training schedule as the other decoders of
+  Table 13;
 * the decoder receives the zero-filled hard-decision codeword and no reliability input, as in the original method;
-* five seeds, evaluated on the Table 4 grid.
+* one training run, evaluated with fixed weights over five independent test-link realisations on the grid of
+  Table 13 (ideal link; 15, 10, 6 and 3 dB; π_e = 0.05, 0.10 and 0.20).
 
-Run it with `python experiments.py --table 4` (it trains no-reliability, concatenation, FiLM, WaveCSI-Net and
-the proposed decoder for every seed). The values reported under P1 in Table 2 are those published in the
-WaveCSI-Net paper.
+The per-realisation results are in [`results/`](../results/README.md). The values reported under P1 in Table 2
+are those published in the WaveCSI-Net paper.

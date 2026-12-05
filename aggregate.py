@@ -1,4 +1,5 @@
-"""Mean +/- standard deviation over seeds (manuscript Section 5.5).
+"""Collect results per run and condition; mean +/- standard deviation when several seeds are
+available (the reported results of Tables 2-12 are single runs with seed 0, Section 5.5).
 
     python aggregate.py                                  # all rows of results/all_results.csv
     python aggregate.py --filter indoor_cr16 --metric nmse_db rho

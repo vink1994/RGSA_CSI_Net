@@ -2,9 +2,9 @@
 
     python experiments.py --list                         # what each table needs
     python experiments.py --table 4 --dry_run            # print the commands only
-    python experiments.py --table 4 --data_root data     # train (if needed) + evaluate, 5 seeds
-    python experiments.py --table all --seeds 0 1 2 3 4
-    python aggregate.py                                  # mean ± std over seeds
+    python experiments.py --table 4 --data_root data     # train (if needed) + evaluate, seed 0
+    python experiments.py --table all                    # all tables, seed 0 (as reported)
+    python aggregate.py                                  # collect results per run and condition
 
 Every variant and seed is trained separately through both stages (Section 5.2,
 "Checkpoint mapping"): P1/P2 results use Stage I models trained without/with the
@@ -32,8 +32,8 @@ MISMATCH = ["--snr_db", "0", "-3", "--erasure", "0.30", "--burst", "0.20",
 
 DESCRIPTION = {
     "1": "Table 1: per-module complexity (no training; runs complexity.py)",
-    "2": "Tables 2-3: P1 NMSE, rho and rho_w^2, all ratios, both scenarios",
-    "4": "Table 4: robustness at eta=1/16 indoor: w/o RGFA, concat, FiLM, WaveCSI-Net (matched payload), proposed",
+    "2": "Tables 2-3: P1 NMSE and rho, all ratios, both scenarios",
+    "4": "Table 4: robustness at eta=1/16 indoor: w/o RGFA, concat, FiLM, proposed",
     "5": "Table 5: component-removal ablation (P1 at 1/4, 1/16, 1/64; P3 at 6 dB)",
     "6": "Table 6: attention-affinity ablation",
     "7": "Table 7: reliability-mapping ablation",
@@ -82,8 +82,7 @@ def table_jobs(t):
             for cr in CRS:
                 jobs += p1([], sc, cr)
     elif t == "4":
-        for v in (["--rel_input", "none"], ["--rel_input", "concat"], ["--rel_input", "film"],
-                  ["--model", "wavecsi"], []):
+        for v in (["--rel_input", "none"], ["--rel_input", "concat"], ["--rel_input", "film"], []):
             jobs += chain(v, s2_evals=[P3_GRID, FIG2])
     elif t == "5":
         for v in ([], ["--no_tcsa"], ["--sparsify", "softmax"], ["--affinity", "dot"], ["--rel_input", "none"],
@@ -152,7 +151,7 @@ def main():
     p.add_argument("--table", default=None, help="1,2,4,5,6,7,8,9,9b,10,11,12 or 'all'")
     p.add_argument("--list", action="store_true")
     p.add_argument("--dry_run", action="store_true")
-    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
+    p.add_argument("--seeds", type=int, nargs="+", default=[0], help="reported results use seed 0")
     p.add_argument("--data_root", default="data")
     p.add_argument("--out", default="runs")
     p.add_argument("--device", default="auto")

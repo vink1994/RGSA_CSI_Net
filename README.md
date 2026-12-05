@@ -29,10 +29,11 @@ coarse decoding and reliability back-projection, RGFA, RPE, TCSA and U-Net recon
 | `train.py` | two-stage training (Stage I ideal link, Stage II impaired link) | Sec. 4.9 |
 | `evaluate.py` | paired test-set evaluation over link-SNR, erasure, burst and miscalibration conditions | Sec. 6 |
 | `analyze.py` | localisation (AUROC, Spearman), participation ratio, attention sparsity | Sec. 6.7 |
-| `aggregate.py` | mean ± std over the five seeds | Sec. 5.5 |
+| `aggregate.py` | collects results per run and condition (mean ± std when several seeds or link realisations are run) | Sec. 5.5, 6.8 |
 | `experiments.py` | one command per table / figure (Tables 1–12, supplementary plots) | Sec. 6 |
 | `complexity.py` | prints Table 1 and the per-ratio complexity | Sec. 4.10, 6.6 |
-| `plot_results.py` | supplementary robustness and SE-loss plots (seed mean ± std) | Sec. 6 |
+| `plot_results.py` | supplementary robustness and SE-loss plots | Sec. 6 |
+| `results/` | per-realisation results of Table 13 (see [`results/README.md`](results/README.md)) | Sec. 6.8 |
 | `tests/` | unit tests (link model, CRC, reliability measures, shapes, counts vs. Table 1) | |
 
 ## Installation
@@ -87,18 +88,22 @@ manuscript, is not used for the reported results. Stage II draws γ ~ U[0, 20] d
 **Reliability measures** (`--rel_measure`): `heuristic` Eq. (5), the default for all results;
 `calibrated` Eq. (5a); `chance` Eq. (5b).
 
-**Seeds and pairing (Sec. 5.5).** Every variant is trained with five seeds (`--seed`), which set the
-initialisation, data order, Stage II subset and training link draws. The test link noise and erasure draws
+**Seeds and pairing (Sec. 5.5).** Every network behind Tables 2–12 was trained once, with a fixed seed
+(`--seed 0`), which sets the initialisation, data order, Stage II subset and training link draws. All reported
+values are from these single runs, so run-to-run variation is not quantified; other `--seed` values can be used
+to train further runs. The test link noise and erasure draws
 come from a fixed seed (`evaluate.py --link_seed`, default 2026). They are drawn once per test sample and
-reused for every model and condition, so all comparisons are paired.
+reused for every model and condition, so all comparisons are paired. For Table 13 (Sec. 6.8), each decoder was
+trained once with a shortened training schedule and evaluated with fixed weights over five independent test-link
+realisations; the per-realisation results are in `results/`.
 
 ## Reproducing the manuscript
 
 ```bash
 python experiments.py --list                       # what each table needs
 python experiments.py --table 4 --dry_run          # print the commands
-python experiments.py --table all                  # everything, seeds 0-4 (long)
-python aggregate.py                                # mean ± std per run and condition -> results/summary.csv
+python experiments.py --table all                  # everything, seed 0 (long)
+python aggregate.py                                # results per run and condition -> results/summary.csv
 python aggregate.py --summaries --filter P3_s2     # Stage II convergence epochs and hours (Table 9)
 python plot_results.py                             # supplementary plots -> figures/
 ```
@@ -106,8 +111,8 @@ python plot_results.py                             # supplementary plots -> figu
 | Table / figure | `--table` | What runs |
 |---|---|---|
 | 1 | `1` | `complexity.py` (no training) |
-| 2, 3 | `2` | P1, η ∈ {1/4 … 1/64}, indoor + outdoor; NMSE, ρ, ρw² |
-| 4 | `4` | w/o RGFA, concatenation, FiLM, WaveCSI-Net (matched payload), proposed; Stage I (P2) → Stage II (P3) |
+| 2, 3 | `2` | P1, η ∈ {1/4 … 1/64}, indoor + outdoor; NMSE, ρ |
+| 4 | `4` | w/o RGFA, concatenation, FiLM, proposed; Stage I (P2) → Stage II (P3) |
 | 5 | `5` | `--no_tcsa`, `--sparsify softmax`, `--affinity dot`, `--rel_input none`, `--rel_map uni`, `--no_rpe`, `--no_skip` |
 | 6 | `6` | `--affinity {dot,cos,energy,thr_cos}`, `--sparsify softmax` |
 | 7 | `7` | `--rel_map {uni,lrn,sq,abs}`, `--rel_input none` |
@@ -153,5 +158,5 @@ concatenation 4.86M / 275.38K, FiLM 4.72M / 283.06K, no reliability input 4.12M 
 * **WaveCSI-Net** (`--model wavecsi`): re-implementation of an existing CSI-feedback method, run under the same
   protocol as RGSA-CSI-Net (see [`docs/baseline.md`](docs/baseline.md)). Under P2/P3 it uses the same 4-bit
   quantiser, payload BM, bit mapping, CRC-11 segments, channel uses, link draws and two-stage schedule; its
-  decoder receives the zero-filled hard-decision codeword without reliability input. It is part of the
-  Table 4 run (`python experiments.py --table 4`). Under P1, Table 2 also lists the values published in its paper.
+  decoder receives the zero-filled hard-decision codeword without reliability input. It is compared in Table 13
+  (Sec. 6.8). Under P1, Table 2 lists the values published in its paper.
